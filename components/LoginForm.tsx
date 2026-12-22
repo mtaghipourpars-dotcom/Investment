@@ -15,11 +15,13 @@ export default function LoginForm() {
     e.preventDefault(); setError(''); setLoading(true);
     try {
       const res = await fetch('/api/auth/login', {
-        method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ email, password }),
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'same-origin',
+        body: JSON.stringify({ email: email.trim(), password }),
       });
       if (!res.ok) { const d = await res.json(); setError(d.error || t('loginErrWrong')); return; }
-      router.push('/'); router.refresh();
+      window.location.href = '/';
     } catch { setError(t('loginErrConn')); }
     finally { setLoading(false); }
   }

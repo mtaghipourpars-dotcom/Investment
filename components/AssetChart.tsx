@@ -33,10 +33,10 @@ export default function AssetChart({ candles, indicators, assetId, range }: { ca
       const NS = 'http://www.w3.org/2000/svg';
       const ln = document.createElementNS(NS, 'line');
       ln.setAttribute('stroke', '#60a5fa'); ln.setAttribute('stroke-width', '1.5');
-      if (tool === 'hline') { ln.setAttribute('x1', '0'); ln.setAttribute('x2', '1000'); ln.setAttribute('y1', String(p.y)); ln.setAttribute('y2', String(p.y)); ln.setAttribute('stroke-dasharray', '5,3'); draw.appendChild(ln); return; }
-      if (tool === 'vline') { ln.setAttribute('y1', '0'); ln.setAttribute('y2', '380'); ln.setAttribute('x1', String(p.x)); ln.setAttribute('x2', String(p.x)); ln.setAttribute('stroke-dasharray', '5,3'); draw.appendChild(ln); return; }
+      if (tool === 'hline') { ln.setAttribute('x1', '0'); ln.setAttribute('x2', '1000'); ln.setAttribute('y1', String(p.y)); ln.setAttribute('y2', String(p.y)); ln.setAttribute('stroke-dasharray', '5,3'); draw!.appendChild(ln); return; }
+      if (tool === 'vline') { ln.setAttribute('y1', '0'); ln.setAttribute('y2', '380'); ln.setAttribute('x1', String(p.x)); ln.setAttribute('x2', String(p.x)); ln.setAttribute('stroke-dasharray', '5,3'); draw!.appendChild(ln); return; }
       ln.setAttribute('x1', String(p.x)); ln.setAttribute('y1', String(p.y)); ln.setAttribute('x2', String(p.x)); ln.setAttribute('y2', String(p.y));
-      draw.appendChild(ln); tempRef.current = ln; drawingRef.current = true;
+      draw!.appendChild(ln); tempRef.current = ln; drawingRef.current = true;
     }
     function move(e: MouseEvent) {
       if (!drawingRef.current || !tempRef.current) return;

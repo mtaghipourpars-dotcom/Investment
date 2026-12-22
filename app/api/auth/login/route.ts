@@ -6,13 +6,15 @@ import { createSession, logActivity } from '@/lib/auth';
 export async function POST(req: Request) {
   try {
     const { email, password } = await req.json();
-    if (!email || !password) return NextResponse.json({ error: 'ایمیل و رمز عبور الزامی است' }, { status: 400 });
-    const user = db().prepare('SELECT id, email, password_hash, status FROM users WHERE email = ?').get(email) as any;
+    const normalizedEmail = String(email || '').trim().toLowerCase();
+    const normalizedPassword = String(password || '');
+    if (!normalizedEmail || !normalizedPassword) return NextResponse.json({ error: 'ایمیل و رمز عبور الزامی است' }, { status: 400 });
+    const user = db().prepare('SELECT id, email, password_hash, status FROM users WHERE email = ?').get(normalizedEmail) as any;
     if (!user) {
-      logActivity(null, email, 'LOGIN', 'FAILED', 'User not found');
+      logActivity(null, normalizedEmail, 'LOGIN', 'FAILED', 'User not found');
       return NextResponse.json({ error: 'ایمیل یا رمز عبور اشتباه است' }, { status: 401 });
     }
-    if (!bcrypt.compareSync(password, user.password_hash)) {
+    if (!bcrypt.compareSync(normalizedPassword, user.password_hash)) {
       logActivity(user.id, user.email, 'LOGIN', 'FAILED', 'Wrong password');
       return NextResponse.json({ error: 'ایمیل یا رمز عبور اشتباه است' }, { status: 401 });
     }
@@ -22,8 +24,19 @@ export async function POST(req: Request) {
     }
     const session = createSession(user.id);
     logActivity(user.id, user.email, 'LOGIN', 'SUCCESS', 'User logged in');
+    const isHttps =
+      req.headers.get('x-forwarded-proto')?.split(',')[0]?.trim() === 'https' ||
+      req.url.startsWith('https://') ||
+      req.headers.get('origin')?.startsWith('https://');
     const res = NextResponse.json({ ok: true });
-    res.cookies.set('bp_session', session.id, { httpOnly: true, sameSite: 'lax', path: '/', maxAge: 30*24*3600, secure: false });
+    res.cookies.set('bp_session', session.id, {
+      httpOnly: true,
+      sameSite: isHttps ? 'none' : 'lax',
+      secure: isHttps,
+      partitioned: isHttps,
+      path: '/',
+      maxAge: 30 * 24 * 3600,
+    });
     return res;
   } catch (e:any) {
     console.error('LOGIN ERROR:', e);

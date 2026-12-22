@@ -17,7 +17,8 @@ export function LangProvider({ children, initialLang }: { children: ReactNode; i
   }, [lang]);
 
   function setLang(l: Lang) {
-    document.cookie = 'bp_lang=' + l + '; path=/; max-age=31536000; SameSite=Lax';
+    const isHttps = typeof window !== 'undefined' && window.location.protocol === 'https:';
+    document.cookie = 'bp_lang=' + l + '; path=/; max-age=31536000; ' + (isHttps ? 'SameSite=None; Secure; Partitioned' : 'SameSite=Lax');
     setLangState(l);
   }
 

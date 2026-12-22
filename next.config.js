@@ -1,1 +1,1 @@
-module.exports = { reactStrictMode: true, experimental: { serverComponentsExternalPackages: ['better-sqlite3'] } };
+module.exports = { reactStrictMode: true, output: 'standalone' };
