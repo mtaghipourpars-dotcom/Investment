@@ -1,6 +1,5 @@
 import { notFound } from 'next/navigation';
 import Link from 'next/link';
-import { getSessionUser, checkAccess } from '@/lib/auth';
 import { getAsset } from '@/lib/assets';
 import { getAssetDetail } from '@/lib/market-data';
 import { fmtPrice, fmtPct } from '@/lib/format';
@@ -10,30 +9,15 @@ import { computeExtendedTechnical } from '@/lib/technical-pro';
 import AssetChart from '@/components/AssetChart';
 import IndicatorList from '@/components/IndicatorList';
 import ExtendedTechPanel from '@/components/ExtendedTechPanel';
-import AuthRedirect from '@/components/AuthRedirect';
 import type { Range } from '@/lib/types';
 
 export const dynamic = 'force-dynamic';
 
 export default async function Page({ params, searchParams }: { params:{ assetId:string }; searchParams:{ range?:string } }) {
-  const user = getSessionUser();
-  if (!user) return <AuthRedirect />;
   const asset = getAsset(params.assetId);
   if (!asset) notFound();
   const range = (searchParams.range || '1M') as Range;
   const lang = getLang();
-  const access = checkAccess(user, '/asset/' + params.assetId);
-  if (!access.ok) {
-    return (
-      <div className="content">
-        <div className="empty-box">
-          <div style={{ fontSize:'24px', marginBottom:'8px' }}>⛔</div>
-          <div style={{ fontSize:'14px', fontWeight:700, color:'#fff', marginBottom:'8px' }}>{t(lang, 'noAccess')}</div>
-          <div>{access.message || access.code}</div>
-        </div>
-      </div>
-    );
-  }
   const data = await getAssetDetail(params.assetId, range);
   if (!data) {
     return (

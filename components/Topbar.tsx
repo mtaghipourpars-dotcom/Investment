@@ -1,29 +1,38 @@
 'use client';
+
 import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { useLang } from '@/lib/i18n';
+import { useAuth } from '@/components/AuthContext';
 
 export default function Topbar() {
   const [date, setDate] = useState('');
-  const [user, setUser] = useState<any>(null);
   const router = useRouter();
   const { lang, setLang, t } = useLang();
+  const { firebaseUser, userRecord, isPrimaryAdmin, logout } = useAuth();
 
   useEffect(() => {
     try {
-      setDate(new Intl.DateTimeFormat(lang === 'fa' ? 'fa-IR-u-ca-persian' : 'en-GB', { dateStyle: 'medium' }).format(new Date()));
-    } catch { setDate(''); }
-    fetch('/api/auth/me').then(r => r.ok ? r.json() : null).then(d => setUser(d?.user)).catch(() => {});
+      setDate(
+        new Intl.DateTimeFormat(lang === 'fa' ? 'fa-IR-u-ca-persian' : 'en-GB', {
+          dateStyle: 'medium',
+        }).format(new Date())
+      );
+    } catch {
+      setDate('');
+    }
   }, [lang]);
 
-  async function logout() {
-    await fetch('/api/auth/logout', { method: 'POST', credentials: 'same-origin' });
-    window.location.href = '/login';
+  async function handleLogout() {
+    await logout();
   }
+
   function toggleLang() {
     setLang(lang === 'fa' ? 'en' : 'fa');
     router.refresh();
   }
+
+  const displayName = userRecord?.displayName || firebaseUser?.displayName || firebaseUser?.email || '';
 
   return (
     <div className="topbar">
@@ -32,9 +41,14 @@ export default function Topbar() {
       </div>
       <div className="topbar-right">
         <span className="topbar-date">{date}</span>
-        {user && <span className="topbar-user">{t('welcome')} <b>{user.name}</b></span>}
+        {displayName && (
+          <span className="topbar-user">
+            {t('welcome')} <b>{displayName}</b>
+            {isPrimaryAdmin && <span className="uam-tag acc" style={{ marginInlineStart: 6 }}>Admin</span>}
+          </span>
+        )}
         <button className="lang-btn" onClick={toggleLang}>{t('langBtn')}</button>
-        <button className="topbar-btn" onClick={logout}>{t('logout')}</button>
+        <button className="topbar-btn" onClick={() => void handleLogout()}>{t('logout')}</button>
       </div>
     </div>
   );

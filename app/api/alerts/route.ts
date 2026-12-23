@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { getSessionUser } from '@/lib/auth';
+import { requireAuthorizedRequest } from '@/lib/server-auth';
 import { getStore } from '@/lib/db';
 import { getDashboard, getAssetDetail } from '@/lib/market-data';
 import { lastNN } from '@/lib/indicators';
@@ -7,9 +7,10 @@ import { awardQuest } from '@/lib/user-state';
 
 export const dynamic = 'force-dynamic';
 
-export async function GET() {
-  const user = getSessionUser();
-  if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+export async function GET(req: Request) {
+  const auth = await requireAuthorizedRequest(req, { requiredPage: 'alerts' });
+  if (!auth.ok) return auth.response;
+  const user = { id: auth.ctx.numericId };
   const s = getStore();
   const mine = s.alerts.filter((a) => a.user_id === user.id).sort((a, b) => b.id - a.id);
 
@@ -41,8 +42,9 @@ export async function GET() {
 }
 
 export async function POST(req: Request) {
-  const user = getSessionUser();
-  if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+  const auth = await requireAuthorizedRequest(req, { requiredAction: 'alerts.write' });
+  if (!auth.ok) return auth.response;
+  const user = { id: auth.ctx.numericId };
   const body = await req.json().catch(() => ({}));
   const s = getStore();
   const al = {
@@ -65,8 +67,9 @@ export async function POST(req: Request) {
 }
 
 export async function PATCH(req: Request) {
-  const user = getSessionUser();
-  if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+  const auth = await requireAuthorizedRequest(req, { requiredPage: 'alerts', requiredAction: 'alerts.write' });
+  if (!auth.ok) return auth.response;
+  const user = { id: auth.ctx.numericId };
   const body = await req.json().catch(() => ({}));
   const s = getStore();
   const al = s.alerts.find((a) => a.id === Number(body.id) && a.user_id === user.id);
@@ -77,8 +80,9 @@ export async function PATCH(req: Request) {
 }
 
 export async function DELETE(req: Request) {
-  const user = getSessionUser();
-  if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+  const auth = await requireAuthorizedRequest(req, { requiredPage: 'alerts', requiredAction: 'alerts.write' });
+  if (!auth.ok) return auth.response;
+  const user = { id: auth.ctx.numericId };
   const id = Number(new URL(req.url).searchParams.get('id'));
   const s = getStore();
   s.alerts = s.alerts.filter((a) => !(a.id === id && a.user_id === user.id));

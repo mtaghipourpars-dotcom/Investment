@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useParams } from 'next/navigation';
 import { useLang } from '@/lib/i18n';
+import { authFetch } from '@/lib/auth-client';
 import { fmtNum, fmtPct } from '@/lib/format';
 
 export default function FundamentalSymbolPage() {
@@ -15,7 +16,7 @@ export default function FundamentalSymbolPage() {
   const [tab, setTab] = useState<'income' | 'balance' | 'cash'>('income');
 
   useEffect(() => {
-    fetch('/api/fundamental/' + encodeURIComponent(params.symbol))
+    authFetch('/api/fundamental/' + encodeURIComponent(params.symbol))
       .then((r) => (r.ok ? r.json() : Promise.reject()))
       .then((d) => setStock(d.stock))
       .catch(() => setErr(true));

@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useLang } from '@/lib/i18n';
+import { authFetch } from '@/lib/auth-client';
 import { fmtNum, fmtPct, fmtPrice } from '@/lib/format';
 
 export default function AnalyticsPage() {
@@ -12,7 +13,7 @@ export default function AnalyticsPage() {
   const [hmMode, setHmMode] = useState<'day' | 'week'>('day');
 
   useEffect(() => {
-    fetch('/api/market/overview')
+    authFetch('/api/market/overview')
       .then((r) => (r.ok ? r.json() : null))
       .then((d) => setData(d))
       .catch(() => {});

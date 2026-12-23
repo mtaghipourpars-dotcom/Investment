@@ -1,14 +1,15 @@
 import { NextResponse } from 'next/server';
-import { getSessionUser } from '@/lib/auth';
+import { requireAuthorizedRequest } from '@/lib/server-auth';
 import { getStore } from '@/lib/db';
 import { runInvestmentModel, type InvestmentModelKey } from '@/lib/quant-models';
 import { awardQuest } from '@/lib/user-state';
 
 export const dynamic = 'force-dynamic';
 
-export async function GET() {
-  const user = getSessionUser();
-  if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+export async function GET(req: Request) {
+  const auth = await requireAuthorizedRequest(req, { requiredPage: 'models-investment' });
+  if (!auth.ok) return auth.response;
+  const user = { id: auth.ctx.numericId };
   const models = getStore()
     .saved_models.filter((m) => m.user_id === user.id && m.kind === 'investment')
     .sort((a, b) => b.id - a.id);
@@ -16,8 +17,9 @@ export async function GET() {
 }
 
 export async function POST(req: Request) {
-  const user = getSessionUser();
-  if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+  const auth = await requireAuthorizedRequest(req, { requiredPage: 'models-investment', requiredAction: 'models.run' });
+  if (!auth.ok) return auth.response;
+  const user = { id: auth.ctx.numericId };
   const body = await req.json();
   const modelKey = (body.modelKey || 'markowitz') as InvestmentModelKey;
   const capitalToman = Math.max(1_000_000, Number(body.capitalToman || 100_000_000));
@@ -48,8 +50,9 @@ export async function POST(req: Request) {
 }
 
 export async function DELETE(req: Request) {
-  const user = getSessionUser();
-  if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+  const auth = await requireAuthorizedRequest(req, { requiredPage: 'models-investment', requiredAction: 'models.run' });
+  if (!auth.ok) return auth.response;
+  const user = { id: auth.ctx.numericId };
   const url = new URL(req.url);
   const id = Number(url.searchParams.get('id'));
   const s = getStore();

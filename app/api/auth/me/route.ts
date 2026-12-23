@@ -1,15 +1,26 @@
 import { NextResponse } from 'next/server';
-import { getSessionUser } from '@/lib/auth';
+import { verifyAndLoadCaller } from '@/lib/server-auth';
 
-export async function GET() {
-  const u = getSessionUser();
-  if (!u) return NextResponse.json({ user: null });
+export const dynamic = 'force-dynamic';
+
+export async function GET(req: Request) {
+  const result = await verifyAndLoadCaller(req);
+  if (!result.ok) {
+    return NextResponse.json(
+      { error: result.message, reason: result.reason },
+      { status: result.status }
+    );
+  }
+  const { ctx } = result;
   return NextResponse.json({
-    user: {
-      id: u.id, name: u.name, email: u.email, role: u.role, status: u.status,
-      permitted_pages: u.permitted_pages, permitted_weekdays: u.permitted_weekdays,
-      access_from_date: u.access_from_date, access_to_date: u.access_to_date,
-      access_from_time: u.access_from_time, access_to_time: u.access_to_time,
-    },
+    uid: ctx.uid,
+    email: ctx.email,
+    emailVerified: ctx.emailVerified,
+    isPrimaryAdmin: ctx.isPrimaryAdmin,
+    authorized: ctx.decision.allowed,
+    reason: ctx.decision.reason,
+    effectivePermissions: ctx.decision.effectivePermissions,
+    user: ctx.userRecord,
+    serverTimeIso: ctx.serverTimeIso,
   });
 }

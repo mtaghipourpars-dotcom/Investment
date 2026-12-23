@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useLang } from '@/lib/i18n';
+import { authFetch } from '@/lib/auth-client';
 import { RISK_QUESTIONS } from '@/lib/risk-engine';
 
 export default function RiskAssessmentPage() {
@@ -14,7 +15,7 @@ export default function RiskAssessmentPage() {
   const [retake, setRetake] = useState(false);
 
   useEffect(() => {
-    fetch('/api/risk/profile')
+    authFetch('/api/risk/profile')
       .then((r) => (r.ok ? r.json() : null))
       .then((d) => {
         if (d?.profile) setResult(d.profile);
@@ -23,7 +24,7 @@ export default function RiskAssessmentPage() {
   }, []);
 
   async function submit(finalAnswers: Record<string, number>) {
-    const r = await fetch('/api/risk/assess', {
+    const r = await authFetch('/api/risk/assess', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ answers: finalAnswers }),

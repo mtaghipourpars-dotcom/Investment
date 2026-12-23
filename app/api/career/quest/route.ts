@@ -1,13 +1,14 @@
 import { NextResponse } from 'next/server';
-import { getSessionUser } from '@/lib/auth';
+import { requireAuthorizedRequest } from '@/lib/server-auth';
 import { getOrCreateCareer } from '@/lib/user-state';
 import { CAREER_LESSONS, computeLevel, nextLevelInfo } from '@/lib/career-engine';
 
 export const dynamic = 'force-dynamic';
 
 export async function POST(req: Request) {
-  const user = getSessionUser();
-  if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+  const auth = await requireAuthorizedRequest(req, { requiredPage: 'career', requiredAction: 'career.trade' });
+  if (!auth.ok) return auth.response;
+  const user = { id: auth.ctx.numericId };
   const body = await req.json().catch(() => ({}));
   const lessonId = String(body.lessonId || '');
   const lesson = CAREER_LESSONS.find((l) => l.id === lessonId);

@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { getSessionUser } from '@/lib/auth';
+import { requireAuthorizedRequest } from '@/lib/server-auth';
 import { getStore } from '@/lib/db';
 import { getAsset } from '@/lib/assets';
 import { getDashboard } from '@/lib/market-data';
@@ -92,9 +92,10 @@ function buildSummary(userId: number, isPaper: boolean, priceMap: Map<string, nu
   };
 }
 
-export async function GET() {
-  const user = getSessionUser();
-  if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+export async function GET(req: Request) {
+  const auth = await requireAuthorizedRequest(req, { requiredPage: 'portfolio' });
+  if (!auth.ok) return auth.response;
+  const user = { id: auth.ctx.numericId };
   const dash = await getDashboard();
   const usdPrice = dash.cards.find((c) => c.assetId === 'usd_irr')?.quote?.price || 89_200;
   const priceMap = new Map<string, number>();
@@ -115,8 +116,9 @@ export async function GET() {
 }
 
 export async function POST(req: Request) {
-  const user = getSessionUser();
-  if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+  const auth = await requireAuthorizedRequest(req, { requiredPage: 'portfolio', requiredAction: 'portfolio.write' });
+  if (!auth.ok) return auth.response;
+  const user = { id: auth.ctx.numericId };
   const body = await req.json().catch(() => ({}));
   const s = getStore();
 
@@ -159,8 +161,9 @@ export async function POST(req: Request) {
 }
 
 export async function DELETE(req: Request) {
-  const user = getSessionUser();
-  if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+  const auth = await requireAuthorizedRequest(req, { requiredPage: 'portfolio', requiredAction: 'portfolio.write' });
+  if (!auth.ok) return auth.response;
+  const user = { id: auth.ctx.numericId };
   const id = Number(new URL(req.url).searchParams.get('id'));
   const s = getStore();
   s.portfolio_txs = s.portfolio_txs.filter((t) => !(t.id === id && t.user_id === user.id));

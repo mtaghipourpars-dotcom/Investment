@@ -1,25 +1,9 @@
-import { getSessionUser, checkAccess } from '@/lib/auth';
 import { getLang } from '@/lib/lang-server';
-import { t } from '@/lib/dict';
-import AuthRedirect from '@/components/AuthRedirect';
 
 export const dynamic = 'force-dynamic';
 
 export default function Page() {
-  const user = getSessionUser();
-  if (!user) return <AuthRedirect />;
   const lang = getLang();
-  const access = checkAccess(user, '/settings');
-  if (!access.ok) {
-    return (
-      <div className="content">
-        <div className="empty-box">
-          <div style={{ fontSize: '24px', marginBottom: '8px' }}>⛔</div>
-          <div style={{ fontSize: '14px', fontWeight: 700, color: '#fff' }}>{t(lang, 'noAccess')}</div>
-        </div>
-      </div>
-    );
-  }
   const isFa = lang === 'fa';
   return (
     <div className="content">

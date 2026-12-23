@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import { useLang } from '@/lib/i18n';
+import { authFetch } from '@/lib/auth-client';
 import { ASSETS } from '@/lib/assets';
 import { fmtNum } from '@/lib/format';
 
@@ -19,7 +20,7 @@ export default function AlertsPage() {
   });
 
   async function load() {
-    const r = await fetch('/api/alerts');
+    const r = await authFetch('/api/alerts');
     if (r.ok) {
       const d = await r.json();
       setAlerts(d.alerts || []);
@@ -32,7 +33,7 @@ export default function AlertsPage() {
 
   async function create(e: React.FormEvent) {
     e.preventDefault();
-    const r = await fetch('/api/alerts', {
+    const r = await authFetch('/api/alerts', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ ...form, threshold: Number(form.threshold) }),
@@ -44,7 +45,7 @@ export default function AlertsPage() {
   }
 
   async function toggle(id: number, active: boolean) {
-    await fetch('/api/alerts', {
+    await authFetch('/api/alerts', {
       method: 'PATCH',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ id, active: !active }),
@@ -53,7 +54,7 @@ export default function AlertsPage() {
   }
 
   async function del(id: number) {
-    await fetch('/api/alerts?id=' + id, { method: 'DELETE' });
+    await authFetch('/api/alerts?id=' + id, { method: 'DELETE' });
     load();
   }
 

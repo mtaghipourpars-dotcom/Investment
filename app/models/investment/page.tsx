@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import { useLang } from '@/lib/i18n';
+import { authFetch } from '@/lib/auth-client';
 import { ASSETS } from '@/lib/assets';
 import { INVESTMENT_MODELS, type InvestmentModelKey } from '@/lib/quant-models';
 import { fmtNum } from '@/lib/format';
@@ -20,7 +21,7 @@ export default function InvestmentModelsPage() {
   const [loading, setLoading] = useState(false);
 
   async function loadSaved() {
-    const r = await fetch('/api/models/investment');
+    const r = await authFetch('/api/models/investment');
     if (r.ok) {
       const d = await r.json();
       setSavedModels(d.models || []);
@@ -30,7 +31,7 @@ export default function InvestmentModelsPage() {
   async function runModel(save = false) {
     setLoading(true);
     try {
-      const r = await fetch('/api/models/investment', {
+      const r = await authFetch('/api/models/investment', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -55,7 +56,7 @@ export default function InvestmentModelsPage() {
   }
 
   async function deleteSaved(id: number) {
-    await fetch('/api/models/investment?id=' + id, { method: 'DELETE' });
+    await authFetch('/api/models/investment?id=' + id, { method: 'DELETE' });
     loadSaved();
   }
 

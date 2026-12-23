@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { getSessionUser } from '@/lib/auth';
+import { requireAuthorizedRequest } from '@/lib/server-auth';
 import { ASSETS } from '@/lib/assets';
 import { getAssetDetail } from '@/lib/market-data';
 import { computeExtendedTechnical } from '@/lib/technical-pro';
@@ -9,8 +9,9 @@ import { awardQuest } from '@/lib/user-state';
 export const dynamic = 'force-dynamic';
 
 export async function POST(req: Request) {
-  const user = getSessionUser();
-  if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+  const auth = await requireAuthorizedRequest(req, { requiredPage: 'technical', requiredAction: 'screener.run' });
+  if (!auth.ok) return auth.response;
+  const user = { id: auth.ctx.numericId };
 
   const body = await req.json().catch(() => ({}));
   const mode = body.mode === 'fundamental' ? 'fundamental' : 'technical';

@@ -79,30 +79,35 @@ async function loadAssetHistory(id: string, range: Range): Promise<{ candles: Ca
 }
 
 export async function getDashboard(): Promise<{ cards: Card[]; updatedAt: string }> {
-  const cards = await Promise.all(
-    ASSETS.map(async (a): Promise<Card> => {
-      const { q, status } = await loadAssetQuote(a.id);
-      if (!q) {
+  return cachedFetch('dashboard:all', 30, async () => {
+    const cards = await Promise.all(
+      ASSETS.map(async (a): Promise<Card> => {
+        const histRange: Range = a.id === 'usd_irr' || a.id === 'tse_index' ? '1M' : '1d';
+        const [{ q, status }, hist] = await Promise.all([
+          loadAssetQuote(a.id),
+          loadAssetHistory(a.id, histRange),
+        ]);
+        if (!q) {
+          return {
+            assetId: a.id, nameFa: a.nameFa, nameEn: a.nameEn, symbol: a.symbol, icon: a.icon, theme: a.theme,
+            unit: a.unit, category: a.category, riskLevel: a.riskLevel, horizon: a.horizon, liquidity: a.liquidity,
+            minCapitalToman: a.minCapitalToman, returns: a.returns, descFa: a.descFa, descEn: a.descEn, isCore: a.isCore,
+            status: 'unavailable',
+            reason: a.id === 'tse_index' ? 'TSETMC فقط به IP ایران پاسخ می‌دهد' : 'منبع داده در دسترس نیست',
+          };
+        }
         return {
           assetId: a.id, nameFa: a.nameFa, nameEn: a.nameEn, symbol: a.symbol, icon: a.icon, theme: a.theme,
           unit: a.unit, category: a.category, riskLevel: a.riskLevel, horizon: a.horizon, liquidity: a.liquidity,
           minCapitalToman: a.minCapitalToman, returns: a.returns, descFa: a.descFa, descEn: a.descEn, isCore: a.isCore,
-          status: 'unavailable',
-          reason: a.id === 'tse_index' ? 'TSETMC فقط به IP ایران پاسخ می‌دهد' : 'منبع داده در دسترس نیست',
+          status,
+          quote: q,
+          sparkline: (hist?.candles || []).slice(-48).map((c) => c.close),
         };
-      }
-      const hist = await loadAssetHistory(a.id, a.id === 'usd_irr' || a.id === 'tse_index' ? '1M' : '1d');
-      return {
-        assetId: a.id, nameFa: a.nameFa, nameEn: a.nameEn, symbol: a.symbol, icon: a.icon, theme: a.theme,
-        unit: a.unit, category: a.category, riskLevel: a.riskLevel, horizon: a.horizon, liquidity: a.liquidity,
-        minCapitalToman: a.minCapitalToman, returns: a.returns, descFa: a.descFa, descEn: a.descEn, isCore: a.isCore,
-        status,
-        quote: q,
-        sparkline: (hist?.candles || []).slice(-48).map((c) => c.close),
-      };
-    })
-  );
-  return { cards, updatedAt: new Date().toISOString() };
+      })
+    );
+    return { cards, updatedAt: new Date().toISOString() };
+  }, 10);
 }
 
 export async function getAssetPriceInToman(assetId: string): Promise<number> {

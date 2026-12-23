@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useLang } from '@/lib/i18n';
+import { authFetch } from '@/lib/auth-client';
 import { ASSETS } from '@/lib/assets';
 import { fmtNum } from '@/lib/format';
 
@@ -16,7 +17,7 @@ export default function CareerPage() {
   const [tradeMsg, setTradeMsg] = useState('');
 
   async function load() {
-    const r = await fetch('/api/career/me');
+    const r = await authFetch('/api/career/me');
     if (r.ok) setData(await r.json());
   }
 
@@ -25,7 +26,7 @@ export default function CareerPage() {
   }, []);
 
   async function completeLesson(lessonId: string) {
-    const r = await fetch('/api/career/quest', {
+    const r = await authFetch('/api/career/quest', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ lessonId }),
@@ -36,7 +37,7 @@ export default function CareerPage() {
   async function paperTrade(e: React.FormEvent) {
     e.preventDefault();
     setTradeMsg('');
-    const r = await fetch('/api/career/paper-trade', {
+    const r = await authFetch('/api/career/paper-trade', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ assetId: tradeAsset, side: tradeSide, qty: Number(tradeQty) }),

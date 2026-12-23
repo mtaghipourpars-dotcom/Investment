@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useLang } from '@/lib/i18n';
+import { authFetch } from '@/lib/auth-client';
 import { TRADING_STRATEGIES, type TradingStrategyKey } from '@/lib/quant-models';
 import { fmtNum, fmtPct } from '@/lib/format';
 
@@ -13,7 +14,7 @@ export default function TradingModelsPage() {
   const [data, setData] = useState<any>(null);
 
   async function run(keys: TradingStrategyKey[]) {
-    const r = await fetch('/api/models/trading', {
+    const r = await authFetch('/api/models/trading', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ strategies: keys }),

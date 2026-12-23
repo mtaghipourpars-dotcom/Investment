@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useLang } from '@/lib/i18n';
+import { authFetch } from '@/lib/auth-client';
 import { ASSETS } from '@/lib/assets';
 import { fmtNum, fmtPct } from '@/lib/format';
 
@@ -24,7 +25,7 @@ export default function PortfolioPage() {
   const [msg, setMsg] = useState('');
 
   async function load() {
-    const r = await fetch('/api/portfolio');
+    const r = await authFetch('/api/portfolio');
     if (r.ok) setData(await r.json());
   }
 
@@ -35,7 +36,7 @@ export default function PortfolioPage() {
   async function addTx(e: React.FormEvent) {
     e.preventDefault();
     setMsg('');
-    const r = await fetch('/api/portfolio', {
+    const r = await authFetch('/api/portfolio', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
@@ -60,12 +61,12 @@ export default function PortfolioPage() {
   }
 
   async function delTx(id: number) {
-    await fetch('/api/portfolio?id=' + id, { method: 'DELETE' });
+    await authFetch('/api/portfolio?id=' + id, { method: 'DELETE' });
     load();
   }
 
   async function toggleWatch(assetId: string) {
-    await fetch('/api/portfolio', {
+    await authFetch('/api/portfolio', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ action: 'toggle_watchlist', assetId }),

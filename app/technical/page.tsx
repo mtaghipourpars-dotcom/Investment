@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useLang } from '@/lib/i18n';
+import { authFetch } from '@/lib/auth-client';
 import { fmtPct, fmtPrice } from '@/lib/format';
 
 export default function TechnicalScreenerPage() {
@@ -17,7 +18,7 @@ export default function TechnicalScreenerPage() {
   async function runScan() {
     setLoading(true);
     try {
-      const res = await fetch('/api/screener', {
+      const res = await authFetch('/api/screener', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ mode: 'technical', minRsi, maxRsi, patternOnly }),

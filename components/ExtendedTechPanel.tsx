@@ -2,6 +2,7 @@
 
 import { useState } from 'react';
 import { useLang } from '@/lib/i18n';
+import { authFetch } from '@/lib/auth-client';
 import { fmtNum } from '@/lib/format';
 import type { ExtraIndicatorRow, LevelsReport, PatternHit } from '@/lib/technical-pro';
 
@@ -24,7 +25,7 @@ export default function ExtendedTechPanel({
   const visible = group === 'all' ? rows : rows.filter((r) => r.group === group);
 
   async function quickRsiAlert() {
-    const res = await fetch('/api/alerts', {
+    const res = await authFetch('/api/alerts', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({

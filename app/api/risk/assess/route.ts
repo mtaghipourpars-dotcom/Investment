@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { getSessionUser } from '@/lib/auth';
+import { requireAuthorizedRequest } from '@/lib/server-auth';
 import { getStore } from '@/lib/db';
 import { scoreRiskAssessment } from '@/lib/risk-engine';
 import { awardQuest } from '@/lib/user-state';
@@ -7,8 +7,9 @@ import { awardQuest } from '@/lib/user-state';
 export const dynamic = 'force-dynamic';
 
 export async function POST(req: Request) {
-  const user = getSessionUser();
-  if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+  const auth = await requireAuthorizedRequest(req, { requiredPage: 'risk', requiredAction: 'risk.assess' });
+  if (!auth.ok) return auth.response;
+  const user = { id: auth.ctx.numericId };
   const body = await req.json();
   const answers = body?.answers && typeof body.answers === 'object' ? body.answers : {};
   const scored = scoreRiskAssessment(answers);

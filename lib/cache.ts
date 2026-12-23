@@ -14,13 +14,14 @@ function getInflight() {
 }
 
 /**
- * Cache-first async helper with request coalescing to prevent thundering herds
- * against upstream market providers (TGJU, Navasan, CoinGecko, TSETMC).
+ * Cache-first async helper with request coalescing and configurable negative TTL
+ * so unreachable upstream providers (e.g. Iran-IP-only TSETMC) don't repeatedly stall SSR.
  */
 export async function cachedFetch<T>(
   key: string,
   ttlSeconds: number,
-  loader: () => Promise<T>
+  loader: () => Promise<T>,
+  negativeTtlSeconds = 300
 ): Promise<T> {
   const now = Date.now();
   const cache = getCache();
@@ -37,10 +38,13 @@ export async function cachedFetch<T>(
 
   const promise = loader()
     .then((result) => {
-      // Cache non-null results for full TTL; briefly cache nulls to protect upstream
-      const ttlMs = result == null ? Math.min(ttlSeconds, 15) * 1000 : ttlSeconds * 1000;
+      const ttlMs = (result == null ? negativeTtlSeconds : ttlSeconds) * 1000;
       cache.set(key, { value: result, expiresAt: Date.now() + ttlMs });
       return result;
+    })
+    .catch(() => {
+      cache.set(key, { value: null, expiresAt: Date.now() + negativeTtlSeconds * 1000 });
+      return null as T;
     })
     .finally(() => {
       inflight.delete(key);

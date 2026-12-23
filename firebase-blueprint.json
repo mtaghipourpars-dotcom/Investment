@@ -1,0 +1,295 @@
+{
+  "entities": {
+    "AdminMarker": {
+      "title": "Primary Admin Marker",
+      "description": "Immutable backend-managed marker designating a Firebase UID as a Primary Admin.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "maxLength": 254
+        }
+      },
+      "required": ["uid"]
+    },
+    "UserAccount": {
+      "title": "User Account",
+      "description": "Provisioned user profile with status, assigned role IDs, and date/weekday/time access policy.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "maxLength": 254
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "status": {
+          "type": "string",
+          "enum": ["Active", "Inactive", "Suspended"]
+        },
+        "roles": {
+          "type": "array",
+          "description": "Assigned role IDs (max 20)."
+        },
+        "accessPolicy": {
+          "type": "object",
+          "description": "startDate, endDate, permittedWeekdays, dailyStartTime, dailyEndTime, timeZone."
+        },
+        "inviteId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "lastLoginAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "email", "displayName", "status", "roles", "accessPolicy", "createdAt", "updatedAt"]
+    },
+    "UserInvite": {
+      "title": "User Invite",
+      "description": "Admin-created pre-authorized email invite claimed atomically upon first verified sign-in.",
+      "type": "object",
+      "properties": {
+        "inviteId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "maxLength": 254
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "status": {
+          "type": "string",
+          "enum": ["Active", "Inactive", "Suspended"]
+        },
+        "roles": {
+          "type": "array",
+          "description": "Pre-assigned role IDs (max 20)."
+        },
+        "accessPolicy": {
+          "type": "object",
+          "description": "Pre-configured schedule access policy."
+        },
+        "claimed": {
+          "type": "boolean"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["inviteId", "email", "displayName", "status", "roles", "accessPolicy", "claimed", "createdAt", "updatedAt"]
+    },
+    "Role": {
+      "title": "Role",
+      "description": "Reusable role containing allowed BazaarPulse page IDs and action keys.",
+      "type": "object",
+      "properties": {
+        "roleId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "description": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "permissions": {
+          "type": "object",
+          "description": "Map containing pages[] and actions[]."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["roleId", "name", "description", "permissions", "createdAt", "updatedAt"]
+    },
+    "ActivityLog": {
+      "title": "Activity Log",
+      "description": "Immutable append-only log of sign-in, logout, and access denial events.",
+      "type": "object",
+      "properties": {
+        "logId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "userId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "userEmail": {
+          "type": "string",
+          "maxLength": 254
+        },
+        "eventType": {
+          "type": "string",
+          "enum": [
+            "LOGIN_SUCCESS",
+            "LOGIN_FAILED",
+            "LOGOUT",
+            "SESSION_EXPIRED",
+            "ACCESS_DENIED",
+            "ACCOUNT_CREATED",
+            "ACCOUNT_UPDATED",
+            "ACCOUNT_STATUS_CHANGED",
+            "ROLE_CREATED",
+            "ROLE_UPDATED",
+            "ROLE_DELETED",
+            "ROLE_ASSIGNED",
+            "ACCESS_POLICY_CHANGED"
+          ]
+        },
+        "result": {
+          "type": "string",
+          "enum": ["SUCCESS", "DENIED", "FAILURE"]
+        },
+        "description": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 400
+        },
+        "metadata": {
+          "type": "object"
+        },
+        "timestamp": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["logId", "userId", "eventType", "result", "description", "timestamp"]
+    },
+    "AdminAuditLog": {
+      "title": "Admin Audit Log",
+      "description": "Immutable append-only audit trail of privileged admin changes.",
+      "type": "object",
+      "properties": {
+        "logId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "adminUserId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "adminEmail": {
+          "type": "string",
+          "format": "email",
+          "maxLength": 254
+        },
+        "action": {
+          "type": "string",
+          "enum": [
+            "CREATE_USER",
+            "UPDATE_USER",
+            "ACTIVATE_USER",
+            "DEACTIVATE_USER",
+            "SUSPEND_USER",
+            "CREATE_ROLE",
+            "UPDATE_ROLE",
+            "DELETE_ROLE",
+            "ASSIGN_ROLES",
+            "UPDATE_ACCESS_POLICY",
+            "CREATE_INVITE",
+            "DELETE_INVITE"
+          ]
+        },
+        "targetType": {
+          "type": "string",
+          "enum": ["USER", "ROLE", "INVITE", "ACCESS_POLICY"]
+        },
+        "targetId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "before": {
+          "type": "object"
+        },
+        "after": {
+          "type": "object"
+        },
+        "timestamp": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["logId", "adminUserId", "adminEmail", "action", "targetType", "targetId", "timestamp"]
+    }
+  },
+  "firestore": {
+    "/admins/{adminId}": {
+      "schema": { "$ref": "#/entities/AdminMarker" },
+      "description": "Immutable backend-managed Primary Admin markers."
+    },
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserAccount" },
+      "description": "Provisioned user accounts and schedule policies."
+    },
+    "/invites/{inviteId}": {
+      "schema": { "$ref": "#/entities/UserInvite" },
+      "description": "Pre-authorized email invites for closed registration."
+    },
+    "/roles/{roleId}": {
+      "schema": { "$ref": "#/entities/Role" },
+      "description": "Reusable RBAC roles mapping pages and actions."
+    },
+    "/activity_logs/{logId}": {
+      "schema": { "$ref": "#/entities/ActivityLog" },
+      "description": "Append-only user and access activity logs."
+    },
+    "/admin_audit_logs/{logId}": {
+      "schema": { "$ref": "#/entities/AdminAuditLog" },
+      "description": "Append-only admin audit trail."
+    }
+  }
+}

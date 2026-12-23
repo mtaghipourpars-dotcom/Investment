@@ -1,0 +1,401 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Pillar 1 / Global Safety Net: Default-deny catch-all
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // ------------------------------------------------------------------
+    // Hardened Global Helpers (Zero-Trust Primitives)
+    // ------------------------------------------------------------------
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidId(id) {
+      return id is string
+        && id.size() >= 1
+        && id.size() <= 128
+        && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isSignedInVerified() {
+      return request.auth != null
+        && request.auth.token.email_verified == true
+        && request.auth.token.email is string;
+    }
+
+    function isPrimaryAdminEmail() {
+      return isSignedInVerified()
+        && request.auth.token.email.lower() == 'mtaghipourpars@gmail.com';
+    }
+
+    function isAdmin() {
+      return isPrimaryAdminEmail()
+        || (isSignedInVerified()
+          && exists(/databases/$(database)/documents/admins/$(request.auth.uid)));
+    }
+
+    function isOwner(uid) {
+      return isSignedInVerified() && request.auth.uid == uid;
+    }
+
+    function isValidEmail(email) {
+      return email is string
+        && email.size() >= 3
+        && email.size() <= 254
+        && email.matches('^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$');
+    }
+
+    function isValidDateString(d) {
+      return d is string
+        && d.size() == 10
+        && d.matches('^\\d{4}-\\d{2}-\\d{2}$');
+    }
+
+    function isValidTimeString(t) {
+      return t is string
+        && t.size() == 5
+        && t.matches('^([01]\\d|2[0-3]):[0-5]\\d$');
+    }
+
+    function isValidWeekdaysList(days) {
+      return days is list
+        && days.size() >= 1
+        && days.size() <= 7
+        && days.hasOnly([0, 1, 2, 3, 4, 5, 6]);
+    }
+
+    function isValidAccessPolicy(p) {
+      return p is map
+        && p.keys().hasAll(['startDate', 'endDate', 'permittedWeekdays', 'dailyStartTime', 'dailyEndTime', 'timeZone'])
+        && p.keys().hasOnly(['startDate', 'endDate', 'permittedWeekdays', 'dailyStartTime', 'dailyEndTime', 'timeZone'])
+        && isValidDateString(p.startDate)
+        && isValidDateString(p.endDate)
+        && isValidWeekdaysList(p.permittedWeekdays)
+        && isValidTimeString(p.dailyStartTime)
+        && isValidTimeString(p.dailyEndTime)
+        && p.timeZone is string
+        && p.timeZone.size() >= 1
+        && p.timeZone.size() <= 64;
+    }
+
+    function isValidRolesList(roles) {
+      return roles is list
+        && roles.size() <= 20
+        && (roles.size() == 0 || (roles[0] is string && roles[0].size() >= 1 && roles[0].size() <= 128 && roles[0].matches('^[a-zA-Z0-9_\\-]+$')));
+    }
+
+    function isValidPageList(pages) {
+      return pages is list
+        && pages.size() <= 12
+        && pages.hasOnly([
+          'home',
+          'analytics',
+          'technical',
+          'fundamental',
+          'models-investment',
+          'models-trading',
+          'risk',
+          'portfolio',
+          'career',
+          'alerts',
+          'assets',
+          'settings'
+        ]);
+    }
+
+    function isValidActionList(actions) {
+      return actions is list
+        && actions.size() <= 10
+        && actions.hasOnly([
+          'screener.run',
+          'models.run',
+          'portfolio.write',
+          'alerts.write',
+          'career.trade',
+          'risk.assess',
+          'settings.appearance'
+        ]);
+    }
+
+    function isValidPermissionsMap(perms) {
+      return perms is map
+        && perms.keys().hasAll(['pages', 'actions'])
+        && perms.keys().hasOnly(['pages', 'actions'])
+        && isValidPageList(perms.pages)
+        && isValidActionList(perms.actions);
+    }
+
+    // ------------------------------------------------------------------
+    // Entity Validation Blueprints (Anti-Update-Gap)
+    // ------------------------------------------------------------------
+    function isValidUser(data, userId) {
+      return data.keys().hasAll(['uid', 'email', 'displayName', 'status', 'roles', 'accessPolicy', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'email', 'displayName', 'status', 'roles', 'accessPolicy', 'inviteId', 'createdAt', 'updatedAt', 'lastLoginAt'])
+        && data.uid == userId
+        && isValidId(data.uid)
+        && isValidEmail(data.email)
+        && data.displayName is string
+        && data.displayName.size() >= 1
+        && data.displayName.size() <= 120
+        && data.status in ['Active', 'Inactive', 'Suspended']
+        && isValidRolesList(data.roles)
+        && isValidAccessPolicy(data.accessPolicy)
+        && (!('inviteId' in data) || isValidId(data.inviteId))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp
+        && (!('lastLoginAt' in data) || data.lastLoginAt == null || data.lastLoginAt is timestamp);
+    }
+
+    function isValidInvite(data, inviteId) {
+      return data.keys().hasAll(['inviteId', 'email', 'displayName', 'status', 'roles', 'accessPolicy', 'claimed', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['inviteId', 'email', 'displayName', 'status', 'roles', 'accessPolicy', 'claimed', 'createdAt', 'updatedAt'])
+        && data.inviteId == inviteId
+        && isValidId(data.inviteId)
+        && isValidEmail(data.email)
+        && data.displayName is string
+        && data.displayName.size() >= 1
+        && data.displayName.size() <= 120
+        && data.status in ['Active', 'Inactive', 'Suspended']
+        && isValidRolesList(data.roles)
+        && isValidAccessPolicy(data.accessPolicy)
+        && data.claimed is bool
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidRole(data, roleId) {
+      return data.keys().hasAll(['roleId', 'name', 'description', 'permissions', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['roleId', 'name', 'description', 'permissions', 'createdAt', 'updatedAt'])
+        && data.roleId == roleId
+        && isValidId(data.roleId)
+        && data.name is string
+        && data.name.size() >= 1
+        && data.name.size() <= 80
+        && data.description is string
+        && data.description.size() <= 300
+        && isValidPermissionsMap(data.permissions)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidActivityLog(data, logId) {
+      return data.keys().hasAll(['logId', 'userId', 'eventType', 'result', 'description', 'timestamp'])
+        && data.keys().hasOnly(['logId', 'userId', 'userEmail', 'eventType', 'result', 'description', 'metadata', 'timestamp'])
+        && data.logId == logId
+        && isValidId(data.logId)
+        && isValidId(data.userId)
+        && (!('userEmail' in data) || (data.userEmail is string && data.userEmail.size() <= 254))
+        && data.eventType in [
+          'LOGIN_SUCCESS',
+          'LOGIN_FAILED',
+          'LOGOUT',
+          'SESSION_EXPIRED',
+          'ACCESS_DENIED',
+          'ACCOUNT_CREATED',
+          'ACCOUNT_UPDATED',
+          'ACCOUNT_STATUS_CHANGED',
+          'ROLE_CREATED',
+          'ROLE_UPDATED',
+          'ROLE_DELETED',
+          'ROLE_ASSIGNED',
+          'ACCESS_POLICY_CHANGED'
+        ]
+        && data.result in ['SUCCESS', 'DENIED', 'FAILURE']
+        && data.description is string
+        && data.description.size() >= 1
+        && data.description.size() <= 400
+        && (!('metadata' in data) || (data.metadata is map && data.metadata.size() <= 10))
+        && data.timestamp == request.time;
+    }
+
+    function isValidAdminAuditLog(data, logId) {
+      return data.keys().hasAll(['logId', 'adminUserId', 'adminEmail', 'action', 'targetType', 'targetId', 'timestamp'])
+        && data.keys().hasOnly(['logId', 'adminUserId', 'adminEmail', 'action', 'targetType', 'targetId', 'before', 'after', 'timestamp'])
+        && data.logId == logId
+        && isValidId(data.logId)
+        && isValidId(data.adminUserId)
+        && isValidEmail(data.adminEmail)
+        && data.action in [
+          'CREATE_USER',
+          'UPDATE_USER',
+          'ACTIVATE_USER',
+          'DEACTIVATE_USER',
+          'SUSPEND_USER',
+          'CREATE_ROLE',
+          'UPDATE_ROLE',
+          'DELETE_ROLE',
+          'ASSIGN_ROLES',
+          'UPDATE_ACCESS_POLICY',
+          'CREATE_INVITE',
+          'DELETE_INVITE'
+        ]
+        && data.targetType in ['USER', 'ROLE', 'INVITE', 'ACCESS_POLICY']
+        && data.targetId is string
+        && data.targetId.size() >= 1
+        && data.targetId.size() <= 128
+        && (!('before' in data) || data.before == null || (data.before is map && data.before.size() <= 20))
+        && (!('after' in data) || data.after == null || (data.after is map && data.after.size() <= 20))
+        && data.timestamp == request.time;
+    }
+
+    // ------------------------------------------------------------------
+    // /admins/{adminId}: Immutable backend-managed Primary Admin markers
+    // ------------------------------------------------------------------
+    match /admins/{adminId} {
+      allow get: if isSignedInVerified() && isValidId(adminId) && (isOwner(adminId) || isAdmin());
+      allow list: if isAdmin();
+      allow create, update, delete: if false;
+    }
+
+    // ------------------------------------------------------------------
+    // /users/{userId}: PII isolated to owner or Primary Admin
+    // ------------------------------------------------------------------
+    match /users/{userId} {
+      allow get: if isSignedInVerified() && isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isAdmin();
+
+      // Create: either Primary Admin provisioning directly, OR invited verified user claiming exact pre-approved invite
+      allow create: if isSignedInVerified()
+        && isValidId(userId)
+        && isValidUser(incoming(), userId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin()
+          || (
+            isOwner(userId)
+            && ('inviteId' in incoming())
+            && exists(/databases/$(database)/documents/invites/$(incoming().inviteId))
+            && get(/databases/$(database)/documents/invites/$(incoming().inviteId)).data.claimed == false
+            && get(/databases/$(database)/documents/invites/$(incoming().inviteId)).data.email.lower() == request.auth.token.email.lower()
+            && incoming().email.lower() == request.auth.token.email.lower()
+            && incoming().displayName == get(/databases/$(database)/documents/invites/$(incoming().inviteId)).data.displayName
+            && incoming().status == get(/databases/$(database)/documents/invites/$(incoming().inviteId)).data.status
+            && incoming().roles == get(/databases/$(database)/documents/invites/$(incoming().inviteId)).data.roles
+            && incoming().accessPolicy == get(/databases/$(database)/documents/invites/$(incoming().inviteId)).data.accessPolicy
+          )
+        );
+
+      // Action-Based Update Pattern with full Validation Blueprint
+      allow update: if isSignedInVerified()
+        && isValidId(userId)
+        && isValidUser(incoming(), userId)
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          (
+            isAdmin()
+            && incoming().diff(existing()).affectedKeys().hasOnly(['email', 'displayName', 'status', 'roles', 'accessPolicy', 'updatedAt', 'lastLoginAt'])
+          )
+          || (
+            isOwner(userId)
+            && incoming().diff(existing()).affectedKeys().hasOnly(['lastLoginAt', 'updatedAt'])
+          )
+        );
+
+      allow delete: if isAdmin() && isValidId(userId);
+    }
+
+    // ------------------------------------------------------------------
+    // /invites/{inviteId}: Admin-created pre-authorized email invites
+    // ------------------------------------------------------------------
+    match /invites/{inviteId} {
+      allow get: if isSignedInVerified()
+        && isValidId(inviteId)
+        && (isAdmin() || (existing().email.lower() == request.auth.token.email.lower()));
+      allow list: if isAdmin();
+
+      allow create: if isAdmin()
+        && isValidId(inviteId)
+        && isValidInvite(incoming(), inviteId)
+        && incoming().claimed == false
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isSignedInVerified()
+        && isValidId(inviteId)
+        && isValidInvite(incoming(), inviteId)
+        && incoming().inviteId == existing().inviteId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          (
+            isAdmin()
+            && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'status', 'roles', 'accessPolicy', 'claimed', 'updatedAt'])
+          )
+          || (
+            existing().claimed == false
+            && existing().email.lower() == request.auth.token.email.lower()
+            && incoming().claimed == true
+            && incoming().diff(existing()).affectedKeys().hasOnly(['claimed', 'updatedAt'])
+            && existsAfter(/databases/$(database)/documents/users/$(request.auth.uid))
+          )
+        );
+
+      allow delete: if isAdmin() && isValidId(inviteId);
+    }
+
+    // ------------------------------------------------------------------
+    // /roles/{roleId}: Reusable PageId & action permission sets
+    // ------------------------------------------------------------------
+    match /roles/{roleId} {
+      allow get: if isSignedInVerified() && isValidId(roleId);
+      allow list: if isAdmin();
+
+      allow create: if isAdmin()
+        && isValidId(roleId)
+        && isValidRole(incoming(), roleId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isAdmin()
+        && isValidId(roleId)
+        && isValidRole(incoming(), roleId)
+        && incoming().roleId == existing().roleId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['name', 'description', 'permissions', 'updatedAt']);
+
+      allow delete: if isAdmin() && isValidId(roleId);
+    }
+
+    // ------------------------------------------------------------------
+    // /activity_logs/{logId}: Immutable append-only activity log
+    // ------------------------------------------------------------------
+    match /activity_logs/{logId} {
+      allow get: if isSignedInVerified()
+        && isValidId(logId)
+        && (isAdmin() || existing().userId == request.auth.uid);
+      allow list: if isAdmin()
+        || (isSignedInVerified() && resource.data.userId == request.auth.uid);
+      allow create: if isSignedInVerified()
+        && isValidId(logId)
+        && isValidActivityLog(incoming(), logId)
+        && (incoming().userId == request.auth.uid || isAdmin());
+      allow update, delete: if false;
+    }
+
+    // ------------------------------------------------------------------
+    // /admin_audit_logs/{logId}: Immutable append-only admin audit trail
+    // ------------------------------------------------------------------
+    match /admin_audit_logs/{logId} {
+      allow get: if isAdmin() && isValidId(logId);
+      allow list: if isAdmin();
+      allow create: if isAdmin()
+        && isValidId(logId)
+        && isValidAdminAuditLog(incoming(), logId)
+        && incoming().adminUserId == request.auth.uid
+        && incoming().adminEmail.lower() == request.auth.token.email.lower();
+      allow update, delete: if false;
+    }
+  }
+}
