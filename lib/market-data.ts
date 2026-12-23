@@ -1,28 +1,154 @@
 import { ASSETS, getAsset } from './assets';
+import { cachedFetch } from './cache';
 import { goldQuote, goldHistory, usdQuote, usdHistory, btcQuote, btcHistory, usdtQuote, usdtHistory, tseQuote, tseHistory } from './providers';
 import { demoQuote, demoHistory, hasDemo } from './demo-data';
 import { computeIndicators } from './indicators';
-import type { Quote, Range, Indicators, Candle } from './types';
+import type { Quote, Range, Indicators, Candle, AssetCategory, RiskLevel, Horizon, Liquidity } from './types';
 
-export interface Card { assetId:string; nameFa:string; nameEn:string; symbol:string; icon:string; theme:string; unit:'toman'|'usd'|'index'; status:'live'|'demo'|'unavailable'; quote?:Quote; sparkline?:number[]; reason?:string; }
-
-export async function getDashboard(): Promise<{ cards:Card[]; updatedAt:string }> {
-  const cards = await Promise.all(ASSETS.map(async (a): Promise<Card> => {
-    let q: Quote|null = null; let hist: Candle[] = []; let st: 'live'|'demo'|'unavailable' = 'live';
-    try { switch(a.id){ case 'gold_18k': q=await goldQuote(); break; case 'usd_irr': q=await usdQuote(); break; case 'btc_usd': q=await btcQuote(); break; case 'usdt_usd': q=await usdtQuote(); break; case 'tse_index': q=await tseQuote(); break; case 'car_median': case 'housing_tehran': case 'fund_avg': if(hasDemo(a.id)){ q=demoQuote(a.id); st='demo'; } break; } } catch {}
-    if (!q) return { assetId:a.id, nameFa:a.nameFa, nameEn:a.nameEn, symbol:a.symbol, icon:a.icon, theme:a.theme, unit:a.unit, status:'unavailable', reason:a.id==='tse_index'?'TSETMC ÙÙ‚Ø· Ø¨Ù‡ IP Ø§ÛŒØ±Ø§Ù† Ù¾Ø§Ø³Ø® Ù…ÛŒâ€ŒØ¯Ù‡Ø¯':'Ù…Ù†Ø¨Ø¹ Ø¯Ø§Ø¯Ù‡ Ø¯Ø± Ø¯Ø³ØªØ±Ø³ Ù†ÛŒØ³Øª' };
-    try { switch(a.id){ case 'gold_18k': { const h=await goldHistory('1d'); hist=h?.candles||[]; break; } case 'usd_irr': { const h=await usdHistory('1M'); hist=h?.candles||[]; break; } case 'btc_usd': { const h=await btcHistory('1d'); hist=h?.candles||[]; break; } case 'usdt_usd': { const h=await usdtHistory('1d'); hist=h?.candles||[]; break; } case 'tse_index': { const h=await tseHistory('1M'); hist=h?.candles||[]; break; } case 'car_median': case 'housing_tehran': case 'fund_avg': { const h=demoHistory(a.id,'1d'); hist=h?.candles||[]; break; } } } catch {}
-    return { assetId:a.id, nameFa:a.nameFa, nameEn:a.nameEn, symbol:a.symbol, icon:a.icon, theme:a.theme, unit:a.unit, status:st, quote:q, sparkline:hist.slice(-48).map(c=>c.close) };
-  }));
-  return { cards, updatedAt:new Date().toISOString() };
+export interface Card {
+  assetId: string;
+  nameFa: string;
+  nameEn: string;
+  symbol: string;
+  icon: string;
+  theme: string;
+  unit: 'toman' | 'usd' | 'index';
+  category: AssetCategory;
+  riskLevel: RiskLevel;
+  horizon: Horizon;
+  liquidity: Liquidity;
+  minCapitalToman: number;
+  returns: { m1: number; m3: number; y1: number };
+  descFa: string;
+  descEn: string;
+  isCore?: boolean;
+  status: 'live' | 'demo' | 'delayed' | 'unavailable';
+  quote?: Quote;
+  sparkline?: number[];
+  reason?: string;
 }
 
-export interface DetailData { ok:true; assetId:string; nameFa:string; nameEn:string; symbol:string; icon:string; unit:'toman'|'usd'|'index'; theme:string; status:'live'|'demo'; quote:Quote; candles:Candle[]; indicators:Indicators; meta:any; }
+const LIVE_IDS = new Set(['gold_18k', 'usd_irr', 'btc_usd', 'usdt_usd', 'tse_index']);
 
-export async function getAssetDetail(id:string, range:Range): Promise<DetailData | null> {
-  const a = getAsset(id); if (!a) return null;
-  let q: Quote|null = null; let h: { candles:Candle[]; meta:any }|null = null; let st: 'live'|'demo' = 'live';
-  try { switch(a.id){ case 'gold_18k': q=await goldQuote(); h=await goldHistory(range); break; case 'usd_irr': q=await usdQuote(); h=await usdHistory(range); break; case 'btc_usd': q=await btcQuote(); h=await btcHistory(range); break; case 'usdt_usd': q=await usdtQuote(); h=await usdtHistory(range); break; case 'tse_index': q=await tseQuote(); h=await tseHistory(range); break; case 'car_median': case 'housing_tehran': case 'fund_avg': q=demoQuote(a.id); h=demoHistory(a.id, range); st='demo'; break; } } catch {}
+async function loadAssetQuote(id: string): Promise<{ q: Quote | null; status: 'live' | 'demo' | 'delayed' }> {
+  if (LIVE_IDS.has(id)) {
+    const q = await cachedFetch<Quote | null>('q:' + id, 60, async () => {
+      try {
+        switch (id) {
+          case 'gold_18k': return await goldQuote();
+          case 'usd_irr': return await usdQuote();
+          case 'btc_usd': return await btcQuote();
+          case 'usdt_usd': return await usdtQuote();
+          case 'tse_index': return await tseQuote();
+          default: return null;
+        }
+      } catch {
+        return null;
+      }
+    });
+    if (q) return { q, status: 'live' };
+    // Graceful delayed/demo fallback clearly flagged when upstream is unreachable (e.g., Iran-IP-only TSETMC)
+    if (hasDemo(id)) {
+      const dq = demoQuote(id);
+      if (dq) return { q: { ...dq, source: id === 'tse_index' ? 'DEMO (Iran IP req.)' : 'DEMO (delayed)', stale: true }, status: 'delayed' };
+    }
+    return { q: null, status: 'delayed' };
+  }
+  return { q: hasDemo(id) ? demoQuote(id) : null, status: 'demo' };
+}
+
+async function loadAssetHistory(id: string, range: Range): Promise<{ candles: Candle[]; meta: any } | null> {
+  if (LIVE_IDS.has(id)) {
+    const h = await cachedFetch<{ candles: Candle[]; meta: any } | null>(`h:${id}:${range}`, 300, async () => {
+      try {
+        switch (id) {
+          case 'gold_18k': return await goldHistory(range);
+          case 'usd_irr': return await usdHistory(range);
+          case 'btc_usd': return await btcHistory(range);
+          case 'usdt_usd': return await usdtHistory(range);
+          case 'tse_index': return await tseHistory(range);
+          default: return null;
+        }
+      } catch {
+        return null;
+      }
+    });
+    if (h && h.candles.length >= 2) return h;
+  }
+  return hasDemo(id) ? demoHistory(id, range) : null;
+}
+
+export async function getDashboard(): Promise<{ cards: Card[]; updatedAt: string }> {
+  const cards = await Promise.all(
+    ASSETS.map(async (a): Promise<Card> => {
+      const { q, status } = await loadAssetQuote(a.id);
+      if (!q) {
+        return {
+          assetId: a.id, nameFa: a.nameFa, nameEn: a.nameEn, symbol: a.symbol, icon: a.icon, theme: a.theme,
+          unit: a.unit, category: a.category, riskLevel: a.riskLevel, horizon: a.horizon, liquidity: a.liquidity,
+          minCapitalToman: a.minCapitalToman, returns: a.returns, descFa: a.descFa, descEn: a.descEn, isCore: a.isCore,
+          status: 'unavailable',
+          reason: a.id === 'tse_index' ? 'TSETMC فقط به IP ایران پاسخ می‌دهد' : 'منبع داده در دسترس نیست',
+        };
+      }
+      const hist = await loadAssetHistory(a.id, a.id === 'usd_irr' || a.id === 'tse_index' ? '1M' : '1d');
+      return {
+        assetId: a.id, nameFa: a.nameFa, nameEn: a.nameEn, symbol: a.symbol, icon: a.icon, theme: a.theme,
+        unit: a.unit, category: a.category, riskLevel: a.riskLevel, horizon: a.horizon, liquidity: a.liquidity,
+        minCapitalToman: a.minCapitalToman, returns: a.returns, descFa: a.descFa, descEn: a.descEn, isCore: a.isCore,
+        status,
+        quote: q,
+        sparkline: (hist?.candles || []).slice(-48).map((c) => c.close),
+      };
+    })
+  );
+  return { cards, updatedAt: new Date().toISOString() };
+}
+
+export async function getAssetPriceInToman(assetId: string): Promise<number> {
+  const [{ q }, usd] = await Promise.all([loadAssetQuote(assetId), loadAssetQuote('usd_irr')]);
+  if (!q) return 0;
+  if (q.unit === 'usd') {
+    const rate = usd.q?.price || 89_200;
+    return Math.round(q.price * rate);
+  }
+  return Math.round(q.price);
+}
+
+export interface DetailData {
+  ok: true;
+  assetId: string;
+  nameFa: string;
+  nameEn: string;
+  symbol: string;
+  icon: string;
+  unit: 'toman' | 'usd' | 'index';
+  theme: string;
+  status: 'live' | 'demo' | 'delayed';
+  quote: Quote;
+  candles: Candle[];
+  indicators: Indicators;
+  meta: any;
+}
+
+export async function getAssetDetail(id: string, range: Range): Promise<DetailData | null> {
+  const a = getAsset(id);
+  if (!a) return null;
+  const [{ q, status }, h] = await Promise.all([loadAssetQuote(a.id), loadAssetHistory(a.id, range)]);
   if (!q || !h || h.candles.length < 2) return null;
-  return { ok:true, assetId:a.id, nameFa:a.nameFa, nameEn:a.nameEn, symbol:a.symbol, icon:a.icon, unit:a.unit, theme:a.theme, status:st, quote:q, candles:h.candles, indicators:computeIndicators(h.candles), meta:h.meta };
+  return {
+    ok: true,
+    assetId: a.id,
+    nameFa: a.nameFa,
+    nameEn: a.nameEn,
+    symbol: a.symbol,
+    icon: a.icon,
+    unit: a.unit,
+    theme: a.theme,
+    status,
+    quote: q,
+    candles: h.candles,
+    indicators: computeIndicators(h.candles),
+    meta: h.meta,
+  };
 }

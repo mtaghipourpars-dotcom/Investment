@@ -1,6 +1,14 @@
 import bcrypt from 'bcryptjs';
+import type {
+  AlertRecord,
+  PortfolioTx,
+  RiskProfileRecord,
+  SavedModelRecord,
+  UserCareerRecord,
+} from './types';
 
 // MOCKED — in-memory database (better-sqlite3 removed for AI Studio compatibility; data resets on container restart)
+// Swap with PostgreSQL/TimescaleDB + Redis repository adapters for 1,000+ concurrent production scale.
 
 interface UserRow {
   id: number;
@@ -48,19 +56,28 @@ interface AuditLogRow {
   created_at: string;
 }
 
-interface MemoryStore {
+export interface MemoryStore {
   users: UserRow[];
   sessions: Map<string, SessionRow>;
   activity_logs: ActivityLogRow[];
   admin_audit_logs: AuditLogRow[];
+  risk_profiles: Map<number, RiskProfileRecord>;
+  portfolio_txs: PortfolioTx[];
+  watchlists: Map<number, Set<string>>;
+  saved_models: SavedModelRecord[];
+  careers: Map<number, UserCareerRecord>;
+  alerts: AlertRecord[];
   nextUserId: number;
   nextActivityId: number;
   nextAuditId: number;
+  nextTxId: number;
+  nextModelId: number;
+  nextAlertId: number;
 }
 
 const g = globalThis as typeof globalThis & { __bazaarMemoryDb?: MemoryStore };
 
-function getStore(): MemoryStore {
+export function getStore(): MemoryStore {
   if (!g.__bazaarMemoryDb) {
     const hash = bcrypt.hashSync('admin123', 10);
     g.__bazaarMemoryDb = {
@@ -84,12 +101,32 @@ function getStore(): MemoryStore {
       sessions: new Map(),
       activity_logs: [],
       admin_audit_logs: [],
+      risk_profiles: new Map(),
+      portfolio_txs: [],
+      watchlists: new Map(),
+      saved_models: [],
+      careers: new Map(),
+      alerts: [],
       nextUserId: 2,
       nextActivityId: 1,
       nextAuditId: 1,
+      nextTxId: 1,
+      nextModelId: 1,
+      nextAlertId: 1,
     };
   }
-  return g.__bazaarMemoryDb;
+  const s = g.__bazaarMemoryDb;
+  // Ensure newly added collections exist if upgrading an already-warm globalThis store
+  if (!s.risk_profiles) s.risk_profiles = new Map();
+  if (!s.portfolio_txs) s.portfolio_txs = [];
+  if (!s.watchlists) s.watchlists = new Map();
+  if (!s.saved_models) s.saved_models = [];
+  if (!s.careers) s.careers = new Map();
+  if (!s.alerts) s.alerts = [];
+  if (!s.nextTxId) s.nextTxId = 1;
+  if (!s.nextModelId) s.nextModelId = 1;
+  if (!s.nextAlertId) s.nextAlertId = 1;
+  return s;
 }
 
 function projectUser(u: UserRow) {
@@ -231,8 +268,8 @@ const mockDb = {
         }
 
         if (upper.startsWith('INSERT INTO USERS')) {
-          const email = String(args[0] ?? '');
-          if (s.users.some((u) => u.email === email)) {
+          const email = String(args[0] ?? '').trim().toLowerCase();
+          if (s.users.some((u) => u.email.trim().toLowerCase() === email)) {
             throw new Error('UNIQUE constraint failed: users.email');
           }
           const id = s.nextUserId++;

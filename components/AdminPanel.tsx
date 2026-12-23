@@ -12,7 +12,15 @@ interface U {
 
 const PAGES = [
   { value:'*', label:'دسترسی کامل (همه صفحات)', labelEn:'Full access (all pages)' },
-  { value:'/', label:'داشبورد', labelEn:'Dashboard' },
+  { value:'/', label:'داشبورد انواع سرمایه‌گذاری', labelEn:'Investment Types Dashboard' },
+  { value:'/analytics', label:'داشبورد تحلیلی', labelEn:'Analytical Dashboard' },
+  { value:'/technical', label:'تکنیکال و اسکرینر', labelEn:'Technical Screener' },
+  { value:'/fundamental', label:'تحلیل بنیادی و کدال', labelEn:'Fundamental Analysis' },
+  { value:'/models/*', label:'همه مدل‌های سرمایه‌گذاری و معاملاتی', labelEn:'All Models' },
+  { value:'/risk', label:'آزمون ریسک', labelEn:'Risk Assessment' },
+  { value:'/portfolio', label:'پرتفوی و واچ‌لیست', labelEn:'Portfolio & Watchlist' },
+  { value:'/career', label:'مسیر شغلی و Paper Trade', labelEn:'Career & Paper Trade' },
+  { value:'/alerts', label:'آلرت‌ها', labelEn:'Alerts' },
   { value:'/asset/*', label:'همه دارایی‌ها (طلا، ارز، بورس، رمز ارز، ...)', labelEn:'All assets' },
   { value:'/asset/gold_18k', label:'طلا و سکه', labelEn:'Gold' },
   { value:'/asset/usd_irr', label:'ارز', labelEn:'Currency' },

@@ -1,9 +1,9 @@
-import { redirect } from 'next/navigation';
 import { getSessionUser, checkAccess } from '@/lib/auth';
 import { db } from '@/lib/db';
 import { getLang } from '@/lib/lang-server';
 import { t } from '@/lib/dict';
 import AdminPanel from '@/components/AdminPanel';
+import AuthRedirect from '@/components/AuthRedirect';
 
 export const dynamic = 'force-dynamic';
 
@@ -18,7 +18,7 @@ function parseJson(val: any, fallback: any) {
 
 export default function Page() {
   const user = getSessionUser();
-  if (!user) redirect('/login');
+  if (!user) return <AuthRedirect />;
   const lang = getLang();
   const access = checkAccess(user, '/admin');
   if (!access.ok || user.role !== 'admin') {

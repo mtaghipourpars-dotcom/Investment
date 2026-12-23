@@ -1,4 +1,4 @@
-import { notFound, redirect } from 'next/navigation';
+import { notFound } from 'next/navigation';
 import Link from 'next/link';
 import { getSessionUser, checkAccess } from '@/lib/auth';
 import { getAsset } from '@/lib/assets';
@@ -6,15 +6,18 @@ import { getAssetDetail } from '@/lib/market-data';
 import { fmtPrice, fmtPct } from '@/lib/format';
 import { getLang } from '@/lib/lang-server';
 import { t } from '@/lib/dict';
+import { computeExtendedTechnical } from '@/lib/technical-pro';
 import AssetChart from '@/components/AssetChart';
 import IndicatorList from '@/components/IndicatorList';
+import ExtendedTechPanel from '@/components/ExtendedTechPanel';
+import AuthRedirect from '@/components/AuthRedirect';
 import type { Range } from '@/lib/types';
 
 export const dynamic = 'force-dynamic';
 
 export default async function Page({ params, searchParams }: { params:{ assetId:string }; searchParams:{ range?:string } }) {
   const user = getSessionUser();
-  if (!user) redirect('/login');
+  if (!user) return <AuthRedirect />;
   const asset = getAsset(params.assetId);
   if (!asset) notFound();
   const range = (searchParams.range || '1M') as Range;
@@ -43,6 +46,7 @@ export default async function Page({ params, searchParams }: { params:{ assetId:
   const q = data.quote;
   const up = (q.changePct || 0) >= 0;
   const name = lang === 'fa' ? data.nameFa : data.nameEn;
+  const ext = computeExtendedTechnical(data.candles);
   return (
     <div className="content">
       <Link href="/" style={{ color:'#787b86', fontSize:'12px', display:'inline-block', marginBottom:'12px' }}>← {t(lang, 'back')}</Link>
@@ -58,12 +62,16 @@ export default async function Page({ params, searchParams }: { params:{ assetId:
           <span className="ih-pr">{fmtPrice(q.price, q.unit, lang)}</span>
           <span className={'ih-cg ' + (up ? 'up' : 'dn')}>{up ? '▲' : '▼'} {fmtPct(q.changePct, lang)}</span>
         </div>
-        <div style={{ fontSize:'10px', color:'#787b86' }}>{t(lang, 'source')}: {q.source}</div>
+        <div style={{ fontSize:'10px', color:'#787b86' }}>
+          <span className={'tile-st ' + (data.status === 'live' ? 'lv' : 'dm')} style={{ marginLeft: '6px' }}>{data.status.toUpperCase()}</span>
+          {t(lang, 'source')}: {q.source}
+        </div>
       </div>
       <div className="dgrid">
         <div className="cpanel"><AssetChart candles={data.candles} indicators={data.indicators} assetId={data.assetId} range={range} theme={data.theme} /></div>
         <aside className="rrail"><IndicatorList indicators={data.indicators} candles={data.candles} price={q.price} /></aside>
       </div>
+      <ExtendedTechPanel rows={ext.rows} patterns={ext.patterns} levels={ext.levels} assetId={data.assetId} />
     </div>
   );
 }
