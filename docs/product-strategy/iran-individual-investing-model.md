@@ -161,6 +161,8 @@ Investment در فاز نخست باید تصمیم‌یار باشد، نه م�
 - SEC Investor.gov — Robo-Advisers: https://www.investor.gov/introduction-investing/general-resources/news-alerts/alerts-bulletins/investor-bulletins-45
 - SEC Investor.gov — Automated Investment Tools: https://www.investor.gov/introduction-investing/general-resources/news-alerts/alerts-bulletins/investor-alerts/investor-56
 - Schwab Intelligent Portfolios: https://www.schwab.com/intelligent-portfolios
+- Fidelity Go: https://www.fidelity.com/wealth/fidelity-go
+- Wealthfront financial planning: https://www.wealthfront.com/planning
 - Betterment Investing: https://www.betterment.com/investing
 - NASAA — Robo-Advisers: https://www.nasaa.org/investor-education/young-adult-money-mission/robo-advisers/
 - گزارش منتشرشده درباره تعریف و حدود مشاوره سرمایه‌گذاری در ایران: https://www.tasnimnews.ir/fa/news/1405/08/16/3742635/
